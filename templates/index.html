@@ -1,19 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
 <head>
-    <title>{{ title }}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
-
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Klasifikasi Makanan Indonesia</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
 <body>
-    <div class="App">
-        <header class="App-header">
-            <img src="{{ url_for('static', filename='Octocat.png') }}" class="App-logo" alt="logo" />
-            <p>
-                GitHub Codespaces <span class="heart">♥️</span> Flask
-            </p>
-            <p class="small">
-                Edit <code>templates/index.html</code> and refresh to see your changes!
-            </p>
-        </header>
-    </div>
-</body>
 
+  <div class="wrapper">
+    <header>
+      <h1>🍛 Klasifikasi Makanan Tradisional Indonesia</h1>
+      <p class="subtitle">Upload foto makanan, model akan menebak nama makanannya menggunakan ResNet50.</p>
+    </header>
+
+    <main>
+      <section class="upload-card">
+        <div id="dropzone" class="dropzone">
+          <input type="file" id="fileInput" accept="image/png, image/jpeg, image/webp" hidden>
+          <div id="dropzoneContent">
+            <div class="upload-icon">📷</div>
+            <p><strong>Klik untuk pilih gambar</strong> atau seret & lepas di sini</p>
+            <p class="hint">Format: JPG, PNG, WEBP · Maks 8MB</p>
+          </div>
+          <img id="previewImg" class="preview-img" hidden>
+        </div>
+
+        <button id="predictBtn" class="btn" disabled>Prediksi Makanan</button>
+      </section>
+
+      <section id="resultCard" class="result-card" hidden>
+        <h2>Hasil Prediksi</h2>
+        <div id="resultList"></div>
+      </section>
+
+      <section id="errorBox" class="error-box" hidden></section>
+    </main>
+
+    <footer>
+      <p>Dibangun dengan Flask + PyTorch</p>
+    </footer>
+  </div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const previewImg = document.getElementById('previewImg');
+const dropzoneContent = document.getElementById('dropzoneContent');
+const predictBtn = document.getElementById('predictBtn');
+const resultCard = document.getElementById('resultCard');
+const resultList = document.getElementById('resultList');
+const errorBox = document.getElementById('errorBox');
+
+let selectedFile = null;
+
+dropzone.addEventListener('click', () => fileInput.click());
+
+dropzone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropzone.classList.add('dragover');
+});
+
+dropzone.addEventListener('dragleave', () => {
+  dropzone.classList.remove('dragover');
+});
+
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) {
+    handleFile(e.dataTransfer.files[0]);
+  }
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files.length) {
+    handleFile(fileInput.files[0]);
+  }
+});
+
+function handleFile(file) {
+  if (!file.type.startsWith('image/')) {
+    showError('File harus berupa gambar.');
+    return;
+  }
+  selectedFile = file;
+  hideError();
+  resultCard.hidden = true;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    previewImg.src = e.target.result;
+    previewImg.hidden = false;
+    dropzoneContent.hidden = true;
+  };
+  reader.readAsDataURL(file);
+
+  predictBtn.disabled = false;
+}
+
+predictBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+
+  predictBtn.disabled = true;
+  predictBtn.textContent = 'Memproses...';
+  hideError();
+
+  const formData = new FormData();
+  formData.append('file', selectedFile);
+
+  try {
+    const res = await fetch('/predict', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+
+    if (!res.ok || data.error) {
+      showError(data.error || 'Terjadi kesalahan.');
+    } else {
+      renderResults(data.predictions);
+    }
+  } catch (err) {
+    showError('Gagal menghubungi server: ' + err.message);
+  } finally {
+    predictBtn.disabled = false;
+    predictBtn.textContent = 'Prediksi Makanan';
+  }
+});
+
+function renderResults(predictions) {
+  resultList.innerHTML = '';
+  predictions.forEach((pred, i) => {
+    const row = document.createElement('div');
+    row.className = 'result-row' + (i === 0 ? ' top' : '');
+
+    row.innerHTML = `
+      <div class="result-label">
+        <span>${i === 0 ? '🏆 ' : ''}${pred.label}</span>
+        <span>${pred.confidence}%</span>
+      </div>
+      <div class="bar-bg">
+        <div class="bar-fill" style="width:${pred.confidence}%"></div>
+      </div>
+    `;
+    resultList.appendChild(row);
+  });
+  resultCard.hidden = false;
+  resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function showError(msg) {
+  errorBox.textContent = msg;
+  errorBox.hidden = false;
+}
+
+function hideError() {
+  errorBox.hidden = true;
+}
+</script>
+
+</body>
 </html>
