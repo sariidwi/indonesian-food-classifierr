@@ -41,8 +41,8 @@ Indonesia memiliki ribuan jenis makanan tradisional yang sangat beragam. Namun, 
 
 ```bash
 # 1. Clone repository
-git clone https://github.com/sariidwi/indonesian-food-classifier.git
-cd indonesian-food-classifier
+git clone https://github.com/sariidwi/indonesian-food-classifierr.git
+cd indonesian-food-classifierr
 
 # 2. Install dependencies
 pip install -r requirements.txt
